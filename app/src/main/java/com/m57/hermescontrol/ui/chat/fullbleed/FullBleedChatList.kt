@@ -16,9 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,20 +44,25 @@ import com.m57.hermescontrol.ui.chat.PluginCardBubble
 import com.m57.hermescontrol.ui.chat.SearchTarget
 import com.m57.hermescontrol.ui.chat.ToolCallDivider
 import com.m57.hermescontrol.ui.chat.UserBubble
+import com.m57.hermescontrol.ui.chat.buildTimelineItems
 import com.m57.hermescontrol.ui.chat.components.ChatHistoryPrefetch
 import com.m57.hermescontrol.ui.chat.components.ChatScrollController
 import com.m57.hermescontrol.ui.chat.components.ClarifyBubble
 import com.m57.hermescontrol.ui.chat.components.MessageReactionChips
 import com.m57.hermescontrol.ui.chat.components.ReasoningCard
+import com.m57.hermescontrol.ui.chat.components.TimelineSummaryBar
+import com.m57.hermescontrol.ui.chat.components.TimelineSummarySheet
 import com.m57.hermescontrol.ui.chat.components.VaultCodeCard
 import com.m57.hermescontrol.ui.chat.components.VaultSaveLoginCard
 import com.m57.hermescontrol.ui.chat.components.VaultUnlockCard
+import com.m57.hermescontrol.ui.chat.hasTimelineItems
 import com.m57.hermescontrol.ui.chat.toolCallMilestones
 import com.m57.hermescontrol.ui.common.EmptyState
 import com.m57.hermescontrol.ui.common.ExpressiveCircularProgressIndicator as CircularProgressIndicator
 
 private object FullBleedContentType {
     const val USER: String = "user"
+    const val SUMMARY: String = "summary"
     const val REASONING: String = "reasoning"
     const val PROSE: String = "prose"
     const val TOOL: String = "tool"
@@ -169,6 +176,7 @@ fun FullBleedChatList(
                 appendStreamingTurn(settledTurns, settledIds, streamingState.streamingMessage)
             }
         val expandedToolMembers = remember(listState, pagingSessionId) { mutableStateOf(emptySet<String>()) }
+        var summaryParentId by remember(listState, pagingSessionId) { mutableStateOf<String?>(null) }
         val currentToolMemberIds = remember(turns) { toolMemberIds(turns) }
         val activeExpandedToolMembers = expandedToolMembers.value intersect currentToolMemberIds
         val searchExpandedToolMembers =
@@ -388,6 +396,33 @@ fun FullBleedChatList(
                             }
 
                             is ChatTurn.Agent -> {
+                                // Summary trigger bar first (key mirrors
+                                // fullBleedItemKeys): opens the Ringkasan
+                                // sheet over the same eager turn projection.
+                                val agentMessages = turnMessages(turn)
+                                val turnSummaryParentId = agentMessages.firstOrNull()?.id.orEmpty()
+                                val turnTimelineItems =
+                                    if (hasTimelineItems(agentMessages)) {
+                                        buildTimelineItems(agentMessages, turnSummaryParentId)
+                                    } else {
+                                        emptyList()
+                                    }
+                                if (turnTimelineItems.isNotEmpty()) {
+                                    item(
+                                        key = "summary-$turnSummaryParentId",
+                                        contentType = FullBleedContentType.SUMMARY,
+                                    ) {
+                                        Column(
+                                            modifier =
+                                                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                                        ) {
+                                            TimelineSummaryBar(
+                                                items = turnTimelineItems,
+                                                onClick = { summaryParentId = turnSummaryParentId },
+                                            )
+                                        }
+                                    }
+                                }
                                 // Reasoning hoist: the turn's reasoning renders at the
                                 // TOP of the turn — above tool rows — so thinking
                                 // leads, then the tool work, then the answer. The
@@ -661,6 +696,22 @@ fun FullBleedChatList(
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.TopCenter).padding(12.dp).size(24.dp),
                     )
+                }
+                // Ringkasan sheet: items are rebuilt from live turn state on
+                // every recomposition, so running input/output streams in.
+                val selectedSummaryParentId = summaryParentId
+                if (selectedSummaryParentId != null) {
+                    val summaryMessages =
+                        turns
+                            .filterIsInstance<ChatTurn.Agent>()
+                            .firstOrNull { turnMessages(it).firstOrNull()?.id == selectedSummaryParentId }
+                            ?.let { turnMessages(it) }
+                    if (summaryMessages != null) {
+                        TimelineSummarySheet(
+                            items = buildTimelineItems(summaryMessages, selectedSummaryParentId),
+                            onDismiss = { summaryParentId = null },
+                        )
+                    }
                 }
             }
         }

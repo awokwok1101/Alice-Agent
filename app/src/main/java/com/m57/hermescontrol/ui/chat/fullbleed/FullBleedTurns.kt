@@ -5,6 +5,7 @@ import com.m57.hermescontrol.ui.chat.DisplayKind
 import com.m57.hermescontrol.ui.chat.MessageRole
 import com.m57.hermescontrol.ui.chat.SearchMatch
 import com.m57.hermescontrol.ui.chat.SearchTarget
+import com.m57.hermescontrol.ui.chat.hasTimelineItems
 
 /**
  * Turn model for the full-bleed chat renderer (issue #866).
@@ -263,6 +264,14 @@ internal fun fullBleedItemKeys(
                 }
 
                 is ChatTurn.Agent -> {
+                    // The summary trigger bar is the first item of a turn with
+                    // timeline content; FullBleedChatList emits it in exactly
+                    // this position, so search indices stay aligned.
+                    val messages = turnMessages(turn)
+                    val parentId = messages.firstOrNull()?.id
+                    if (parentId != null && hasTimelineItems(messages)) {
+                        add("summary-$parentId")
+                    }
                     val hoisted =
                         turn.entries
                             .filterIsInstance<AgentEntry.Prose>()
@@ -313,6 +322,17 @@ internal fun expandedToolGroups(
         .flatMap { it.entries.filterIsInstance<AgentEntry.ToolGroup>() }
         .filter { group -> group.entries.any { it.message.id in expandedMemberIds } }
         .mapTo(mutableSetOf()) { it.id }
+
+/** Flat message order of one agent turn, flattening grouped tool rows in place. */
+internal fun turnMessages(turn: ChatTurn.Agent): List<ChatMessage> =
+    turn.entries.flatMap { entry ->
+        when (entry) {
+            is AgentEntry.Prose -> listOf(entry.message)
+            is AgentEntry.ToolRow -> listOf(entry.message)
+            is AgentEntry.ToolGroup -> entry.entries.map { it.message }
+            is AgentEntry.SystemEvent -> listOf(entry.message)
+        }
+    }
 
 internal fun toolMemberIds(turns: List<ChatTurn>): Set<String> =
     turns

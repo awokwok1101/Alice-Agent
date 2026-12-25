@@ -24,9 +24,12 @@ class FullBleedItemKeysTest {
                     ChatMessage("s", MessageRole.SYSTEM, "event"),
                 ),
             )
-        assertEquals(listOf("user-u", "reasoning-a", "tool-t", "prose-a", "sys-s"), fullBleedItemKeys(turns))
-        assertEquals(mapOf("u" to 0, "a" to 3), messageIdToLazyIndex(turns))
-        assertEquals(mapOf("u" to 2, "a" to 5), messageIdToLazyIndex(turns, leadingItems = 2))
+        assertEquals(
+            listOf("user-u", "summary-empty", "reasoning-a", "tool-t", "prose-a", "sys-s"),
+            fullBleedItemKeys(turns),
+        )
+        assertEquals(mapOf("u" to 0, "a" to 4), messageIdToLazyIndex(turns))
+        assertEquals(mapOf("u" to 2, "a" to 6), messageIdToLazyIndex(turns, leadingItems = 2))
     }
 
     @Test
@@ -39,9 +42,9 @@ class FullBleedItemKeysTest {
             )
         val turns = groupIntoTurns(messages)
 
-        assertEquals(1, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0, SearchTarget.REASONING)))
-        assertEquals(2, searchMatchToLazyIndex(turns, messages, SearchMatch(1, 0, SearchTarget.TOOL)))
-        assertEquals(3, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0)))
+        assertEquals(2, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0, SearchTarget.REASONING)))
+        assertEquals(3, searchMatchToLazyIndex(turns, messages, SearchMatch(1, 0, SearchTarget.TOOL)))
+        assertEquals(4, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0)))
     }
 
     @Test
@@ -70,15 +73,15 @@ class FullBleedItemKeysTest {
                 ChatMessage("a", MessageRole.ASSISTANT, "answer", reasoningText = "thinking"),
             )
         val turns = groupIntoTurns(messages, groupConsecutiveTools = true)
-        assertEquals(listOf("user-u", "reasoning-a", "toolgroup-t1", "prose-a"), fullBleedItemKeys(turns))
+        assertEquals(listOf("user-u", "summary-t1", "reasoning-a", "toolgroup-t1", "prose-a"), fullBleedItemKeys(turns))
         val expanded = setOf("t1")
         assertEquals(
-            listOf("user-u", "reasoning-a", "toolgroup-t1", "tool-t1", "tool-t2", "prose-a"),
+            listOf("user-u", "summary-t1", "reasoning-a", "toolgroup-t1", "tool-t1", "tool-t2", "prose-a"),
             fullBleedItemKeys(turns, expanded),
         )
-        assertEquals(4, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0, SearchTarget.TOOL), expanded))
-        assertEquals(5, messageIdToLazyIndex(turns, expandedToolGroupIds = expanded)["a"])
-        assertEquals(3, messageIdToLazyIndex(turns)["a"])
+        assertEquals(5, searchMatchToLazyIndex(turns, messages, SearchMatch(2, 0, SearchTarget.TOOL), expanded))
+        assertEquals(6, messageIdToLazyIndex(turns, expandedToolGroupIds = expanded)["a"])
+        assertEquals(4, messageIdToLazyIndex(turns)["a"])
     }
 
     @Test
@@ -92,7 +95,7 @@ class FullBleedItemKeysTest {
             )
         val turns = groupIntoTurns(messages, groupConsecutiveTools = false)
         assertEquals(
-            listOf("user-u", "reasoning-a", "tool-t1", "tool-t2", "prose-a"),
+            listOf("user-u", "summary-t1", "reasoning-a", "tool-t1", "tool-t2", "prose-a"),
             fullBleedItemKeys(turns),
         )
     }
@@ -124,19 +127,19 @@ class FullBleedItemKeysTest {
     }
 
     @Test
-    fun singletonGroupKeepsTheOriginalToolKey() {
+    fun singletonGroupKeepsTheOriginalToolKeyAfterSummaryBar() {
         val tool = ChatMessage("single", MessageRole.TOOL, "output")
         val turns = listOf(ChatTurn.Agent(listOf(AgentEntry.ToolGroup(listOf(AgentEntry.ToolRow(tool))))))
-        assertEquals(listOf("tool-single"), fullBleedItemKeys(turns))
+        assertEquals(listOf("summary-single", "tool-single"), fullBleedItemKeys(turns))
     }
 
     @Test
     fun groupingDoesNotChangeRealCallMilestones() {
         val tools = (1..12).map { ChatMessage("t$it", MessageRole.TOOL, "output") }
         val turns = groupIntoTurns(tools, groupConsecutiveTools = true)
-        assertEquals(listOf("toolgroup-t1"), fullBleedItemKeys(turns))
+        assertEquals(listOf("summary-t1", "toolgroup-t1"), fullBleedItemKeys(turns))
         assertEquals(mapOf("t5" to 5, "t10" to 10), toolCallMilestones(tools))
-        assertEquals(13, fullBleedItemKeys(turns, setOf("t1")).size)
+        assertEquals(14, fullBleedItemKeys(turns, setOf("t1")).size)
     }
 
     @Test
@@ -146,9 +149,13 @@ class FullBleedItemKeysTest {
             (0..149).map {
                 ChatMessage("old-$it", MessageRole.ASSISTANT, "answer", reasoningText = "thinking")
             }
-        assertEquals(listOf("tool-live-tool"), fullBleedItemKeys(groupIntoTurns(listOf(tool))))
+        assertEquals(
+            listOf("summary-live-tool", "tool-live-tool"),
+            fullBleedItemKeys(groupIntoTurns(listOf(tool))),
+        )
         val keys = fullBleedItemKeys(groupIntoTurns(older + tool))
-        assertEquals("reasoning-old-0", keys.first())
-        assertEquals(151, keys.indexOf("tool-live-tool"))
+        assertEquals("summary-old-0", keys.first())
+        assertEquals("reasoning-old-0", keys[1])
+        assertEquals(152, keys.indexOf("tool-live-tool"))
     }
 }

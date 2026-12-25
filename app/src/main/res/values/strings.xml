@@ -313,6 +313,14 @@
     <string name="chat_timeline_load_more">Load more</string>
     <string name="chat_timeline_retry">Retry</string>
     <string name="chat_timeline_refresh">Refresh</string>
+    <string name="chat_timeline_summary_title">Ringkasan</string>
+    <string name="chat_timeline_summary_open">Open summary</string>
+    <string name="chat_timeline_summary_hide_item">Hide item</string>
+    <string name="chat_timeline_summary_expand">Expand item</string>
+    <string name="chat_timeline_summary_collapse">Collapse item</string>
+    <string name="chat_timeline_summary_input">Input</string>
+    <string name="chat_timeline_summary_output">Output</string>
+    <string name="chat_timeline_summary_no_details">No details yet</string>
     <string name="chat_activity_title">Activity</string>
     <string name="chat_activity_button_desc">Session activity</string>
     <plurals name="chat_activity_button_badge_desc">

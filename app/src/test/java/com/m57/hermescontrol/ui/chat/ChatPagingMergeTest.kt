@@ -620,7 +620,7 @@ class ChatPagingMergeTest {
             assertEquals("completion-200", current.last().completionId)
             assertEquals("rest-session-200", current.last().canonicalRestId)
             assertEquals(
-                listOf("reasoning-rest-session-100", "prose-uuid-answer"),
+                listOf("summary-rest-session-100", "reasoning-rest-session-100", "prose-uuid-answer"),
                 fullBleedItemKeys(groupIntoTurns(current)),
             )
         }
@@ -1181,7 +1181,7 @@ class ChatPagingMergeTest {
         assertEquals(listOf("boundary trace", ""), messages.map { it.reasoningText })
         assertEquals(listOf("", "Done"), messages.map { it.content })
         assertEquals(
-            listOf("reasoning-rest-session-100", "prose-rest-session-200"),
+            listOf("summary-rest-session-100", "reasoning-rest-session-100", "prose-rest-session-200"),
             fullBleedItemKeys(groupIntoTurns(messages)),
         )
     }
